@@ -1,4 +1,12 @@
-import { useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+  type RefCallback,
+} from "react";
 
 /* ============================================================
    EDIT THIS BLOCK: it holds all the text on your portfolio.
@@ -6,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 const profile = {
   name: "Mercy Devakirubai S",
   role: "Associate Software Developer",
-  photo: "/public/image.png", // put your photo in the project's public folder with this name. If it's missing, your initials show instead.
+  photo: "/image.png", // Place image.png in the public folder. If it is missing, your initials show instead.
   location: "Tamil Nadu, India",
   availability: "Open to new opportunities",
   years: 2,
@@ -126,11 +134,12 @@ const css = `
 const reducedMotion = () =>
   typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function useInView(threshold = 0.15) {
-  const ref = useRef(null);
-  const [seen, setSeen] = useState(false);
+function useInView(threshold: number = 0.15): [RefCallback<HTMLElement>, boolean] {
+  const [element, setElement] = useState<HTMLElement | null>(null);
+  const [seen, setSeen] = useState<boolean>(false);
+  const ref = useCallback<RefCallback<HTMLElement>>((node) => setElement(node), []);
   useEffect(() => {
-    const el = ref.current;
+    const el = element;
     if (!el) return;
     if (!("IntersectionObserver" in window) || reducedMotion()) {
       setSeen(true);
@@ -147,38 +156,72 @@ function useInView(threshold = 0.15) {
     );
     io.observe(el);
     return () => io.disconnect();
-  }, [threshold]);
+  }, [element, threshold]);
   return [ref, seen];
 }
 
-function Reveal({ as: Tag = "div", delay = 0, className = "", children }) {
+interface RevealProps {
+  as?: "div" | "li";
+  delay?: number;
+  className?: string;
+  children: ReactNode;
+}
+
+function Reveal({
+  as = "div",
+  delay = 0,
+  className = "",
+  children,
+}: RevealProps) {
   const [ref, seen] = useInView();
+  const sharedClassName = `transition-all duration-700 ease-out motion-reduce:transition-none ${
+    seen ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
+  } ${className}`;
+  const style: CSSProperties = {
+    transitionDelay: seen ? `${delay}ms` : "0ms",
+  };
+
+  if (as === "li") {
+    return (
+      <li
+        ref={ref}
+        style={style}
+        className={sharedClassName}
+      >
+        {children}
+      </li>
+    );
+  }
+
   return (
-    <Tag
+    <div
       ref={ref}
-      style={{ transitionDelay: seen ? `${delay}ms` : "0ms" }}
-      className={`transition-all duration-700 ease-out motion-reduce:transition-none ${
-        seen ? "translate-y-0 opacity-100" : "translate-y-6 opacity-0"
-      } ${className}`}
+      style={style}
+      className={sharedClassName}
     >
       {children}
-    </Tag>
+    </div>
   );
 }
 
-function CountUp({ to, suffix = "" }) {
+interface CountUpProps {
+  to: number;
+  suffix?: string;
+}
+
+function CountUp({ to, suffix = "" }: CountUpProps) {
   const [ref, seen] = useInView(0.5);
-  const [n, setN] = useState(0);
+  const [n, setN] = useState<number>(0);
   useEffect(() => {
     if (!seen) return;
     if (reducedMotion()) {
       setN(to);
       return;
     }
-    let raf;
+    let raf: number;
     const start = performance.now();
     const duration = 1100;
-    const tick = (t) => {
+    const tick = (t: number) => {
       const p = Math.min((t - start) / duration, 1);
       setN(Math.round(to * (1 - Math.pow(1 - p, 3))));
       if (p < 1) raf = requestAnimationFrame(tick);
@@ -195,7 +238,7 @@ function CountUp({ to, suffix = "" }) {
 }
 
 function ScrollProgress() {
-  const ref = useRef(null);
+  const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const update = () => {
       const h = document.documentElement;
@@ -237,7 +280,15 @@ const PATHS = {
     "M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z",
 };
 
-function Icon({ name, className = "size-4", filled = false }) {
+type IconName = keyof typeof PATHS;
+
+interface IconProps {
+  name: IconName;
+  className?: string;
+  filled?: boolean;
+}
+
+function Icon({ name, className = "size-4", filled = false }: IconProps) {
   return (
     <svg
       viewBox="0 0 24 24"
@@ -263,7 +314,14 @@ const chip =
 const card =
   "rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900";
 
-function Section({ id, title, hint, children }) {
+interface SectionProps {
+  id: string;
+  title: string;
+  hint?: string;
+  children: ReactNode;
+}
+
+function Section({ id, title, hint, children }: SectionProps) {
   return (
     <section id={id} className="scroll-mt-20 border-t border-slate-200 py-16 dark:border-slate-800">
       <Reveal className="mb-8 flex flex-wrap items-baseline justify-between gap-2">
@@ -275,7 +333,12 @@ function Section({ id, title, hint, children }) {
   );
 }
 
-function Avatar({ className = "size-24", textClass = "text-3xl" }) {
+interface AvatarProps {
+  className?: string;
+  textClass?: string;
+}
+
+function Avatar({ className = "size-24", textClass = "text-3xl" }: AvatarProps) {
   const [failed, setFailed] = useState(false);
   const initials = profile.name
     .split(" ")
@@ -367,14 +430,15 @@ function Navbar() {
 
 function Hero() {
   const techCount = skills.reduce((n, g) => n + g.items.length, 0);
-  const stats = [
+  const stats: [number, string, string][] = [
     [profile.years, "+", "Years of experience"],
     [projects.length, "", "Projects delivered"],
     [techCount, "", "Technologies"],
   ];
   const key = "text-indigo-600 dark:text-indigo-400";
   const str = "text-emerald-600 dark:text-emerald-400";
-  const d = (ms) => ({ "--d": `${ms}ms` });
+  const d = (ms: number): CSSProperties =>
+    ({ "--d": `${ms}ms` } as CSSProperties);
   const iconLink =
     "rounded-lg p-3 transition hover:-translate-y-0.5 hover:bg-slate-100 dark:hover:bg-slate-800";
 
@@ -479,7 +543,7 @@ function Hero() {
 }
 
 function About() {
-  const facts = [
+  const facts: [string, string][] = [
     ["Role", profile.role],
     ["Experience", `${profile.years} years`],
     ["Main stack", "React, Next.js, Node.js"],
